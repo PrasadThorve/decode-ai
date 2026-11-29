@@ -20,11 +20,6 @@ class CodeRequest(BaseModel):
         return value
 
 
-class ExplainResponse(BaseModel):
-    explanation: str
-
-
-
 BlockKind = Literal["function", "class", "loop", "branch", "try"]
 
 
@@ -46,3 +41,59 @@ class Analysis(BaseModel):
     blocks: list[CodeBlock]
     max_loop_depth: int
     recursive_functions: list[str]
+
+
+class BlockNote(BaseModel):
+    block_id: str = Field(description='A block id from the parser facts, like "b3".')
+    note: str = Field(description="What this block does, in under 15 words.")
+
+
+class Complexity(BaseModel):
+    detectable: bool = Field(description="False if it can't honestly be worked out from this snippet.")
+    time: str | None = Field(description='Time complexity in Big-O, like "O(n²)". Null when not detectable.')
+    space: str | None = Field(description='Extra space in Big-O, like "O(1)". Null when not detectable.')
+    reason: str = Field(
+        description='One sentence under 25 words that says what n (and m) mean, e.g. '
+        '"n = len(items); two nested loops compare every pair." When not detectable, say why.'
+    )
+
+
+class LLMExplanation(BaseModel):
+    summary: str = Field(description="3 to 5 sentences explaining what the code does.")
+    block_notes: list[BlockNote] = Field(
+        description="Notes for the blocks that matter most, at most 10. Only use ids from the facts."
+    )
+    complexity: Complexity
+
+
+class KeyPart(CodeBlock):
+    """A parser block, plus the AI's note for it (None when the model wrote no note)."""
+
+    note: str | None = None
+
+
+class ExplainResponse(BaseModel):
+    explanation: str
+    key_parts: list[KeyPart]
+    complexity: Complexity
+
+
+
+class LLMOptimization(BaseModel):
+    """What the LLM returns for /optimize (OpenAI structured output fills exactly this shape)."""
+
+    already_optimal: bool = Field(
+        description="True if the code is already good. Then return it unchanged and leave changes empty."
+    )
+    optimized_code: str = Field(
+        description="The full improved code, same language. Raw code only: no markdown fences, no line numbers."
+    )
+    changes: list[str] = Field(
+        description="At most 6 items. Each is one sentence under 20 words saying what changed and why."
+    )
+
+
+class OptimizeResponse(BaseModel):
+    already_optimal: bool
+    optimized_code: str
+    changes: list[str]

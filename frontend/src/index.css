@@ -210,31 +210,63 @@ select:disabled {
   font-size: 0.78rem;
 }
 
-.char-count.near-limit {
+.char-count.near-limit,
+.char-count.over-limit {
   color: var(--danger);
   font-weight: 600;
 }
 
-.code-input {
-  display: block;
-  width: 100%;
-  min-height: 260px;
-  max-height: 60vh;
-  padding: 16px 18px;
-  border: none;
+/* Wrapper around the CodeMirror editor. Its look is in codeTheme.ts. */
+.code-editor {
+  border-bottom: 1px solid var(--line);
   background: var(--cream-light);
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
-  line-height: 1.6;
-  tab-size: 4;
-  white-space: pre;
-  overflow: auto;
-  resize: vertical;
 }
 
-.code-input:focus {
-  outline: none;
+.code-editor:focus-within {
   box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+/* ---------- Syntax colours ----------
+   The ONLY place token colours live. classHighlighter (@lezer/highlight) puts these classes
+   on the code in the editor, and Phase 2 reuses them for the result cards. */
+.tok-keyword {
+  color: #8c1a27;
+  font-weight: 600;
+}
+
+.tok-string,
+.tok-string2 {
+  color: #11784f;
+}
+
+.tok-number,
+.tok-bool,
+.tok-atom {
+  color: #b35c00;
+}
+
+.tok-comment {
+  color: #9a8a72;
+  font-style: italic;
+}
+
+.tok-className,
+.tok-typeName {
+  color: #c26f00;
+}
+
+.tok-variableName.tok-definition,
+.tok-propertyName.tok-definition {
+  color: #5a4bc4;
+}
+
+.tok-propertyName {
+  color: #2d2c2b;
+}
+
+.tok-operator,
+.tok-punctuation {
+  color: #605f5f;
 }
 
 .footer-row {
@@ -342,6 +374,7 @@ button:focus-visible {
 }
 
 .code-view {
+  position: relative; /* line offsets are measured from here when scrolling to a part */
   max-height: 280px;
   margin: 0;
   padding: 14px 0;
@@ -366,13 +399,184 @@ button:focus-visible {
   user-select: none; /* copying the code leaves the numbers out */
 }
 
+/* ---------- Key parts (Phase 3) ---------- */
+
+/* One colour per kind of part. Each class sets --kind (solid) and --kind-soft (a light tint). */
+.kind-function {
+  --kind: #e08500;
+  --kind-soft: rgb(224 133 0 / 0.14);
+}
+.kind-class {
+  --kind: #8c1a27;
+  --kind-soft: rgb(140 26 39 / 0.1);
+}
+.kind-loop {
+  --kind: #12a36b;
+  --kind-soft: rgb(18 163 107 / 0.13);
+}
+.kind-branch {
+  --kind: #6b5bd6;
+  --kind-soft: rgb(107 91 214 / 0.12);
+}
+.kind-try {
+  --kind: #e32026;
+  --kind-soft: rgb(227 32 38 / 0.1);
+}
+
+/* Lines stretch across the whole box, so tints reach the right edge even on long lines. */
+.code-view code {
+  display: inline-block;
+  min-width: 100%;
+}
+
+/* The 3px gutter bar between the line number and the code, coloured by the innermost part. */
+.line-number + .line-bar {
+  margin: 0 13px 0 -6px;
+}
+
+.line-bar {
+  display: inline-block;
+  width: 3px;
+  height: 1.6em;
+  vertical-align: top;
+  border-radius: 2px;
+}
+
+.line-bar:is(.kind-function, .kind-class, .kind-loop, .kind-branch, .kind-try) {
+  background: var(--kind);
+}
+
+/* While a part is active: tint its lines, dim the rest. */
+.code-view.highlighting .code-line {
+  opacity: 0.45;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.code-view.highlighting .code-line.is-active {
+  opacity: 1;
+  background: var(--kind-soft);
+}
+
+/* Card body: code on the left, key parts on the right. */
+.snippet-body.has-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+}
+
+.key-parts {
+  max-height: 280px;
+  padding: 12px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+}
+
+.key-parts-title {
+  margin: 0 0 8px 4px;
+  color: var(--label);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.key-parts ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key-part {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.key-part:hover,
+.key-part:focus-visible {
+  background: var(--kind-soft);
+}
+
+.key-part[aria-pressed='true'] {
+  border-color: var(--kind);
+  background: var(--kind-soft);
+}
+
+.key-part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.key-part-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kind);
+}
+
+.key-part-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.key-part-lines {
+  flex: none;
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.key-part-note {
+  padding-left: 16px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+/* Phones: key parts go under the code. */
+@media (max-width: 760px) {
+  .snippet-body.has-parts {
+    grid-template-columns: 1fr;
+  }
+
+  .key-parts {
+    max-height: none;
+    border-top: 1px solid var(--line);
+    border-left: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-view.highlighting .code-line,
+  .key-part {
+    transition: none;
+  }
+}
+
 .explanation {
   padding: 14px 18px 18px;
   background: var(--orange-soft);
   border-top: 1px solid var(--line);
 }
 
-.explanation .label {
+.explanation .label,
+.optimized .label,
+.complexity .label {
   display: block;
   margin-bottom: 4px;
   color: var(--label);
@@ -385,6 +589,190 @@ button:focus-visible {
 .explanation p {
   margin: 0;
   white-space: pre-line; /* keeps paragraph breaks from the model */
+}
+
+/* ---------- Complexity (Phase 5) ---------- */
+.complexity {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.complexity-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.complexity-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.complexity-pill code {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--burgundy);
+}
+
+.complexity-pill.muted {
+  border-color: var(--line);
+  background: #f4f1ed;
+  color: var(--text-muted);
+}
+
+.complexity-reason {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* ---------- Optimisation (Phase 4) ---------- */
+.button-secondary {
+  padding: 8px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.button-secondary:hover:not(:disabled) {
+  background: var(--orange-soft);
+}
+
+.optimize-panel {
+  padding: 14px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.optimize-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.optimize-error {
+  flex: 1;
+  margin: 0;
+}
+
+.optimize-ok {
+  margin: 0;
+  color: #11784f;
+  font-weight: 600;
+}
+
+.optimized {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.optimized-header,
+.optimized-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.optimized-header .label {
+  margin: 0;
+}
+
+/* "Side by side | Unified": two pills joined together */
+.toggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+}
+
+.toggle button {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.diff-view {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--cream-light);
+}
+
+.diff-view .cm-mergeViewEditor + .cm-mergeViewEditor {
+  border-left: 1px solid var(--line);
+}
+
+/* Diff colours in the palette: removed = soft red, added = soft green. */
+.diff-view .cm-editor.cm-merge-a .cm-changedLine,
+.diff-view .cm-editor .cm-deletedChunk {
+  background-color: rgb(227 32 38 / 0.08);
+}
+
+.diff-view .cm-editor.cm-merge-b .cm-changedLine {
+  background-color: rgb(18 163 107 / 0.1);
+}
+
+.diff-view .cm-editor.cm-merge-a .cm-changedText,
+.diff-view .cm-editor .cm-deletedChunk .cm-deletedText {
+  background: rgb(227 32 38 / 0.2);
+}
+
+.diff-view .cm-editor.cm-merge-b .cm-changedText {
+  background: rgb(18 163 107 / 0.22);
+}
+
+.diff-view .cm-editor.cm-merge-a .cm-changedLineGutter,
+.diff-view .cm-editor .cm-deletedLineGutter {
+  background: var(--red);
+}
+
+.diff-view .cm-editor.cm-merge-b .cm-changedLineGutter {
+  background: #12a36b;
+}
+
+.diff-view .cm-editor .cm-collapsedLines {
+  background: var(--orange-soft);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+}
+
+.changes ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.changes li {
+  margin: 2px 0;
+}
+
+.ai-note {
+  color: var(--label);
+  font-size: 0.78rem;
 }
 
 /* Typing indicator: three bouncing orange dots */

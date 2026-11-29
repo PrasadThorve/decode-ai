@@ -16,9 +16,11 @@ class Settings(BaseSettings):
 
     openai_api_key: str
     openai_model: str = "gpt-6.2-sol"
-    openai_reasoning_effort: str = "low"
+    openai_reasoning_effort: str | None = "low"
+    # Optimising needs more thinking than explaining.
+    openai_optimize_reasoning_effort: str | None = "medium"
 
-    @field_validator("openai_reasoning_effort", mode="before")
+    @field_validator("openai_reasoning_effort", "openai_optimize_reasoning_effort", mode="before")
     @classmethod
     def empty_means_none(cls, value: str | None) -> str | None:
         return value or None

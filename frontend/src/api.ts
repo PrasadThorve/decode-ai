@@ -1,7 +1,7 @@
 // Every call to the backend goes through this file.
 
 import { API_URL } from './config'
-import type { ExplainResponse, Language } from './type'
+import type { ExplainResponse, Language, OptimizeResponse } from './type'
 
 export class ApiError extends Error {
   status: number
@@ -13,10 +13,19 @@ export class ApiError extends Error {
   }
 }
 
-export async function explainCode(code: string, language: Language): Promise<ExplainResponse> {
+export function explainCode(code: string, language: Language): Promise<ExplainResponse> {
+  return post<ExplainResponse>('/explain', code, language)
+}
+
+export function optimizeCode(code: string, language: Language): Promise<OptimizeResponse> {
+  return post<OptimizeResponse>('/optimize', code, language)
+}
+
+/** POSTs {code, language}. Every endpoint shares this, so errors read the same everywhere. */
+async function post<T>(path: string, code: string, language: Language): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${API_URL}/explain`, {
+    response = await fetch(`${API_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, language }),
@@ -30,7 +39,7 @@ export async function explainCode(code: string, language: Language): Promise<Exp
     const body = await response.json().catch(() => null)
     throw new ApiError(response.status, errorMessage(body, response.status))
   }
-  return (await response.json()) as ExplainResponse
+  return (await response.json()) as T
 }
 
 /** Turns FastAPI's error body into one readable sentence. */

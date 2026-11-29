@@ -14,8 +14,16 @@ function App() {
     setError(null)
     setPending({ code, language })
     try {
-      const { explanation } = await explainCode(code, language)
-      const snippet: Snippet = { id: crypto.randomUUID(), language, code, explanation, createdAt: new Date() }
+      const { explanation, key_parts, complexity } = await explainCode(code, language)
+      const snippet: Snippet = {
+        id: crypto.randomUUID(),
+        language,
+        code,
+        explanation,
+        keyParts: key_parts,
+        complexity,
+        createdAt: new Date(),
+      }
       setSnippets((current) => [snippet, ...current]) // newest first
       return true
     } catch (err) {
@@ -35,15 +43,15 @@ function App() {
 
       <main className="page">
         <section className="hero">
-          <p className="eyebrow">AI code explainer</p>
+          <p className="eyebrow">Built for curious developers</p>
           <h1 className="display">
-            Paste code.
+            Every line has a story.
             <br />
-            Get it in plain English.
+            Decode tells it.
           </h1>
           <p className="lead">
-            Decode explains Python and JavaScript snippets in a few sentences. Every snippet you submit stays
-            below, newest first.
+            I built Decode for the moments when code is hard to follow. Paste a snippet and get a clear
+            explanation, its key parts, its complexity, and a cleaner version if there is one.
           </p>
         </section>
 

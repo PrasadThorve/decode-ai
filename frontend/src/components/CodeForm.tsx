@@ -1,4 +1,12 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { indentWithTab } from '@codemirror/commands'
+import { javascript } from '@codemirror/lang-javascript'
+import { python } from '@codemirror/lang-python'
+import { indentUnit } from '@codemirror/language'
+import { Prec } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
+import CodeMirror from '@uiw/react-codemirror'
+import { useMemo, useState, type FormEvent } from 'react'
+import { decodeEditorTheme } from '../codeTheme'
 import { LANGUAGE_IDS, LANGUAGES, MAX_CODE_CHARS } from '../config'
 import type { Language } from '../type'
 
@@ -9,11 +17,39 @@ interface CodeFormProps {
   error: string | null
 }
 
-/** The editor card: language picker, code box and the Summarise button. */
+/** The editor card: language picker, code editor and the Summarise button. */
 export function CodeForm({ onSubmit, busy, error }: CodeFormProps) {
   const [language, setLanguage] = useState<Language>('python')
   const [code, setCode] = useState('')
-  const canSubmit = code.trim() !== '' && !busy
+
+  // CodeMirror has no maxLength, so the limit is checked here (the backend also rejects it with a 422).
+  const tooLong = code.length > MAX_CODE_CHARS
+  const nearLimit = code.length > MAX_CODE_CHARS * 0.9
+  const canSubmit = code.trim() !== '' && !busy && !tooLong
+
+  const extensions = useMemo(
+    () => [
+      language === 'python' ? python() : javascript(),
+      indentUnit.of(LANGUAGES[language].indent), // 4 spaces for Python, 2 for JavaScript
+      // Tab indents and Shift+Tab outdents. Esc then Tab still moves focus out of the editor.
+      keymap.of([indentWithTab]),
+      // Ctrl/Cmd+Enter submits the form, like clicking Summarise. Highest precedence, so it
+      // wins over the default "insert blank line" binding for the same keys.
+      Prec.highest(
+        keymap.of([
+          {
+            key: 'Mod-Enter',
+            run: (view) => {
+              view.dom.closest('form')?.requestSubmit()
+              return true
+            },
+          },
+        ]),
+      ),
+      EditorView.contentAttributes.of({ 'aria-label': 'Code' }),
+    ],
+    [language],
+  )
 
   async function submit() {
     if (!canSubmit) return
@@ -26,30 +62,7 @@ export function CodeForm({ onSubmit, busy, error }: CodeFormProps) {
     void submit()
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // Ctrl+Enter (Cmd+Enter on Mac) submits. Plain Enter must add a new line: this is code.
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault()
-      void submit()
-      return
-    }
-
-    // Tab indents instead of jumping to the next button. Shift+Tab still moves focus away,
-    // so keyboard users can always leave the box.
-    if (event.key === 'Tab' && !event.shiftKey) {
-      event.preventDefault()
-      const box = event.currentTarget
-      const { selectionStart, selectionEnd } = box
-      const indent = LANGUAGES[language].indent
-      setCode(code.slice(0, selectionStart) + indent + code.slice(selectionEnd))
-      // React re-renders the box first, then we put the cursor after the inserted spaces.
-      requestAnimationFrame(() => {
-        box.selectionStart = box.selectionEnd = selectionStart + indent.length
-      })
-    }
-  }
-
-  const nearLimit = code.length > MAX_CODE_CHARS * 0.9
+  const countClass = tooLong ? 'char-count over-limit' : nearLimit ? 'char-count near-limit' : 'char-count'
 
   return (
     <form className="card editor" onSubmit={handleSubmit}>
@@ -64,33 +77,34 @@ export function CodeForm({ onSubmit, busy, error }: CodeFormProps) {
             ))}
           </select>
         </label>
-        <span className={nearLimit ? 'char-count near-limit' : 'char-count'}>
+        <span className={countClass}>
           {code.length.toLocaleString()} / {MAX_CODE_CHARS.toLocaleString()}
         </span>
       </div>
 
-      <label htmlFor="code" className="visually-hidden">
-        Code
-      </label>
-      <textarea
-        id="code"
-        className="code-input"
+      <CodeMirror
+        className="code-editor"
         value={code}
-        onChange={(e) => setCode(e.target.value)}
-        onKeyDown={handleKeyDown}
+        onChange={setCode}
+        extensions={extensions}
+        theme={decodeEditorTheme}
         placeholder={LANGUAGES[language].placeholder}
-        maxLength={MAX_CODE_CHARS}
-        rows={12}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoComplete="off"
+        readOnly={busy}
         autoFocus
+        minHeight="260px"
+        maxHeight="60vh"
+        basicSetup={{ foldGutter: false }}
       />
 
       <div className="card-footer">
         {error && (
           <p className="error" role="alert">
             {error}
+          </p>
+        )}
+        {tooLong && (
+          <p className="error" role="alert">
+            That's over {MAX_CODE_CHARS.toLocaleString()} characters. Shorten the code to summarise it.
           </p>
         )}
         <div className="footer-row">
