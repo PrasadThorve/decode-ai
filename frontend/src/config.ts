@@ -1,7 +1,8 @@
 import type { Language } from './type'
 
 // Set VITE_API_URL in frontend/.env (and later in Vercel) to point at a different backend.
-export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
+// A trailing slash is removed, so "https://api.example.com/" doesn't turn into "//explain".
+export const API_URL: string = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000').replace(/\/+$/, '')
 
 // Must match MAX_CODE_CHARS in backend/app/schemas.py.
 export const MAX_CODE_CHARS = 10_000

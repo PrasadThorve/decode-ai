@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # Optimising needs more thinking than explaining.
     openai_optimize_reasoning_effort: str | None = "medium"
 
+    # LLM calls allowed per IP per minute (protects your OpenAI bill once the API is public).
+    rate_limit_per_minute: int = 10
+
     @field_validator("openai_reasoning_effort", "openai_optimize_reasoning_effort", mode="before")
     @classmethod
     def empty_means_none(cls, value: str | None) -> str | None:

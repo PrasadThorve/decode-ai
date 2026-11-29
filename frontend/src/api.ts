@@ -32,7 +32,12 @@ async function post<T>(path: string, code: string, language: Language): Promise<
     })
   } catch {
     // fetch only throws when it can't reach the server at all.
-    throw new ApiError(0, "Can't reach the Decode API. Is the backend running on port 8000?")
+    throw new ApiError(
+      0,
+      import.meta.env.DEV
+        ? "Can't reach the Decode API. Is the backend running on port 8000?"
+        : "Can't reach the Decode API. Please check your connection and try again.",
+    )
   }
 
   if (!response.ok) {

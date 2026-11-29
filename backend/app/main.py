@@ -6,6 +6,7 @@ from app.config import settings
 from app.key_parts import attach_notes
 from app.llm import Explainer, ExplainerError, get_explainer
 from app.optimize import validate_optimization
+from app.rate_limit import rate_limit
 from app.schemas import Analysis, CodeRequest, ExplainResponse, OptimizeResponse
 from app.syntax_parser import analyze
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -40,7 +41,7 @@ def analyze_code(body: CodeRequest) -> Analysis:
     return analyze(body.code, body.language)
 
 
-@app.post("/explain", response_model=ExplainResponse)
+@app.post("/explain", response_model=ExplainResponse, dependencies=[Depends(rate_limit)])
 async def explain(body: CodeRequest, explainer: ExplainerDep) -> ExplainResponse:
     analysis = analyze(body.code, body.language)
 
@@ -61,7 +62,7 @@ async def explain(body: CodeRequest, explainer: ExplainerDep) -> ExplainResponse
     )
 
 
-@app.post("/optimize", response_model=OptimizeResponse)
+@app.post("/optimize", response_model=OptimizeResponse, dependencies=[Depends(rate_limit)])
 async def optimize(body: CodeRequest, explainer: ExplainerDep) -> OptimizeResponse:
     """Asks the AI for a better version of the code, and checks it with the parser before returning it."""
     analysis = analyze(body.code, body.language)
