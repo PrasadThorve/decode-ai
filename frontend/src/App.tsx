@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { explainCode } from './api'
 import { CodeForm } from './components/CodeForm'
+import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { PendingCard, SnippetCard } from './components/SnippetCard'
 import type { Language, Snippet } from './type'
@@ -69,6 +70,7 @@ function App() {
           </section>
         )}
       </main>
+      <Footer />
     </div>
   )
 }
