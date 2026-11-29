@@ -1,5 +1,7 @@
 # Decode
 
+**Live demo:** https://decode.prasadthorve.com
+
 An AI code explainer. Paste Python or JavaScript and get a plain-English explanation, the key
 parts of the code highlighted, its time and space complexity, and an optional optimised version
 shown as a diff.
@@ -16,18 +18,37 @@ shown as a diff.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    User([User])
+
+    subgraph Frontend["Frontend · React on Vercel"]
+        UI["Code editor, results<br/>and diff view"]
+    end
+
+    subgraph Backend["Backend · FastAPI on AWS"]
+        direction TB
+        API["API layer<br/>input validation, rate limit"]
+        Parser["Syntax parser<br/>tree-sitter"]
+        Check["Output validation"]
+        API --> Parser
+    end
+
+    LLM["OpenAI<br/>Responses API"]
+
+    User --> UI
+    UI -- "HTTPS / JSON" --> API
+    Parser -- "code + parser facts" --> LLM
+    LLM -- "structured output" --> Check
+    Check -- "verified response" --> UI
 ```
-┌──────────────────────────┐        ┌────────────────────────────────────────────┐
-│ Frontend (React + Vite)  │  HTTP  │ Backend (FastAPI)                          │
-│                          │ ─────▶ │                                            │
-│ CodeMirror editor        │        │ 1. tree-sitter parses the code             │
-│ Coloured result cards    │        │    → blocks, line numbers, loop depth,     │
-│ Key parts list           │        │      recursion, syntax errors              │
-│ Complexity pills         │ ◀───── │ 2. OpenAI gets the code + parser facts     │
-│ Diff view (merge view)   │  JSON  │    → structured JSON output                │
-└──────────────────────────┘        │ 3. Backend validates the answer            │
-                                    └────────────────────────────────────────────┘
-```
+
+**Request flow**
+
+1. The API validates the input (language, size) and applies a per-IP rate limit.
+2. tree-sitter extracts blocks, line numbers, loop depth, recursion and syntax errors.
+3. OpenAI receives the code with these facts and returns structured JSON.
+4. The backend verifies the answer against the parser results before returning it.
 
 | Endpoint | Purpose |
 |---|---|
