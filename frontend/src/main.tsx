@@ -1,0 +1,13 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+// Fonts are bundled with the app, so the design looks right even without internet.
+import '@fontsource-variable/inter'
+import '@fontsource-variable/bricolage-grotesque'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
